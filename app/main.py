@@ -15,12 +15,16 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
 
 from . import cgroup as cg
+from . import planner
 from .config import Settings, load_settings
 from .engine import sample_to_view
 from .procfs import CgroupV2PathMissingError, ProcessNotFoundError
 from .sampler import take_sample
 from .schemas import (
+    CpuPlanRequest,
+    CpuPlanView,
     DiagnosisRequest,
+    GroupConfigView,
     HealthView,
     SessionListItem,
     SessionView,
@@ -68,7 +72,29 @@ API_DESCRIPTION = """
 docker compose up --build -d cgroup-doctor
 # 样例演示（仅祖先组限流 + 同名组重建）：
 docker compose --profile demo run --rm demo-lab
+# CPU 容量试算的无 Docker 依赖端到端自测（共享核 + 祖先限额）：
+make plan-fixture
 ```
+
+### 夜间批任务前的 CPU 容量试算（`POST /api/cpu-plan`）
+
+值班员在 `/docs` 打开 **CPU 容量试算** 分组：
+
+1. 先用 `GET /api/cgroup-groups/{path}/config` 核对在线服务/批任务叶组的
+   `cpuset.cpus.effective` 与链上各级 `cpu.max`（路径即宿主 cgroup v2 相对路径）；
+2. 在 `POST /api/cpu-plan` 填入每个在线服务的 `path` 与保底毫核
+   `guaranteed_millicores`（1 核 = 1000），以及批任务的 `batch.path`；
+3. 服务**只读**宿主配置，返回：
+   - `status=granted`：`batch_max_millicores` 为批任务可用最大毫核，
+     `groups[].allocations` 给出各组在每个逻辑 CPU 上的整数分摊，
+     `cpu_loads` 给出每 CPU 合计（≤1000），`quota_levels` 给出每级
+     `cpu.max` 折算（向下取整）后的共享占用与瓶颈级；
+   - `status=blocked`：保底排不下或必要读数缺失，`reasons` 逐条说明原因，
+     `batch_max_millicores=0`，**暂不发放批任务额度**。
+
+约束口径：每组只能用自身 `cpuset.cpus.effective` 中的 CPU；每个逻辑 CPU
+合计 ≤ 1000 毫核；每一级有限 `cpu.max` 折算毫核并向下取整后，由该组及其
+后代中的申报组共享；在线分摊可重排但保底必须满足。
 """
 
 
@@ -84,13 +110,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await manager.aclose()
 
     app = FastAPI(
-        title="cgroup-doctor · cgroup v2 CPU 限流诊断",
-        version="1.0.0",
+        title="cgroup-doctor · cgroup v2 CPU 限流诊断与容量试算",
+        version="1.1.0",
         description=API_DESCRIPTION,
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
         lifespan=lifespan,
+        openapi_tags=[
+            {"name": "CPU 容量试算", "description": "夜间批任务前的只读 CPU 分摊/额度试算"},
+            {"name": "探测", "description": "单次读取 cgroup 链配置与计数"},
+            {"name": "诊断会话", "description": "双采样限流诊断会话"},
+            {"name": "运维", "description": "健康检查"},
+        ],
     )
 
     app.state.settings = settings
@@ -134,6 +166,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except CgroupV2PathMissingError as exc:
             raise HTTPException(status_code=409, detail={"code": "cgroup_v2_missing", "message": str(exc)}) from exc
         return sample_to_view(sample).model_dump()
+
+    @app.get(
+        "/api/cgroup-groups/{cg_path:path}/config",
+        response_model=GroupConfigView,
+        tags=["CPU 容量试算"],
+        summary="只读核对某 cgroup 叶组的 cpuset 与链上各级 cpu.max（填表前查路径）",
+    )
+    async def group_config(cg_path: str) -> GroupConfigView:
+        data = await asyncio.to_thread(
+            planner.read_group_config_view, settings.cgroup_root, cg_path
+        )
+        return GroupConfigView.model_validate(data)
+
+    @app.post(
+        "/api/cpu-plan",
+        response_model=CpuPlanView,
+        tags=["CPU 容量试算"],
+        summary="夜间批任务前 CPU 容量试算：在线保底 + 批任务叶组，求批任务最大毫核与逐 CPU 分摊",
+    )
+    async def cpu_plan(req: CpuPlanRequest) -> CpuPlanView:
+        online = [(item.path, item.guaranteed_millicores) for item in req.online_services]
+        result = await asyncio.to_thread(
+            planner.evaluate_plan,
+            settings.cgroup_root,
+            online,
+            req.batch.path,
+            settings.plan_cpu_cap_millicores,
+        )
+        return CpuPlanView.model_validate(result.to_dict())
 
     @app.post(
         "/api/diagnostics",

@@ -1,0 +1,277 @@
+{
+  "status": "granted",
+  "granted": true,
+  "batch_max_millicores": 1000,
+  "cpu_capacity_per_cpu_millicores": 1000,
+  "host_cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "cgroup_root": "<fixture:scripts/plan_selftest.py 临时构造的假 cgroup 根>",
+  "cgroup_v2_root_detected": true,
+  "computed_at": "2026-12-06T19:44:11+00:00",
+  "assumptions": [
+    "试算仅读取宿主 cgroup v2 配置（cpuset.cpus.effective 与链上各级 cpu.max），不写入、不调整任何 cgroup；结果是配置口径的容量规划，不是实时调度承诺。",
+    "毫核折算：有限 cpu.max 的配额 = floor(quota_us / period_us × 1000)，逐级向下取整；每个逻辑 CPU 上全部分摊合计上限 1000 毫核。",
+    "每一级有限 cpu.max 是该 cgroup 及其后代中本次申报组的共享预算；未申报的其他 cgroup 与进程的实时占用不在本次试算扣减范围内。",
+    "在线服务按保底毫核精确分摊，其在允许 cpuset 内的 CPU 摆放可任意重排；求解器在满足全部保底与约束的前提下，求批任务可用毫核的全局最大值。"
+  ],
+  "reasons": [
+    {
+      "code": "plan_computed",
+      "message": "试算完成：批任务 '/core/batch' 最大可用 1000 毫核（约 1.000 核）。 紧密约束级：/core。",
+      "path": "/core/batch",
+      "kind": "info",
+      "detail": {
+        "batch_max_millicores": 1000,
+        "binding_levels": [
+          "/core"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "group_id": "online-0",
+      "role": "online",
+      "path": "/core/order",
+      "guaranteed_millicores": 1200,
+      "allocated_millicores": 1200,
+      "meets_guarantee": true,
+      "cpuset_raw": "0-3",
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "allocations": [
+        {
+          "cpu": 0,
+          "millicores": 1000
+        },
+        {
+          "cpu": 1,
+          "millicores": 200
+        }
+      ]
+    },
+    {
+      "group_id": "online-1",
+      "role": "online",
+      "path": "/core/pay",
+      "guaranteed_millicores": 800,
+      "allocated_millicores": 800,
+      "meets_guarantee": true,
+      "cpuset_raw": "4-7",
+      "allowed_cpus": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "allocations": [
+        {
+          "cpu": 4,
+          "millicores": 800
+        }
+      ]
+    },
+    {
+      "group_id": "batch",
+      "role": "batch",
+      "path": "/core/batch",
+      "guaranteed_millicores": null,
+      "allocated_millicores": 1000,
+      "meets_guarantee": true,
+      "cpuset_raw": "0-7",
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "allocations": [
+        {
+          "cpu": 1,
+          "millicores": 800
+        },
+        {
+          "cpu": 2,
+          "millicores": 200
+        }
+      ]
+    }
+  ],
+  "cpu_loads": [
+    {
+      "cpu": 0,
+      "used_millicores": 1000,
+      "capacity_millicores": 1000,
+      "free_millicores": 0,
+      "utilization_ratio": 1.0
+    },
+    {
+      "cpu": 1,
+      "used_millicores": 1000,
+      "capacity_millicores": 1000,
+      "free_millicores": 0,
+      "utilization_ratio": 1.0
+    },
+    {
+      "cpu": 2,
+      "used_millicores": 200,
+      "capacity_millicores": 1000,
+      "free_millicores": 800,
+      "utilization_ratio": 0.2
+    },
+    {
+      "cpu": 3,
+      "used_millicores": 0,
+      "capacity_millicores": 1000,
+      "free_millicores": 1000,
+      "utilization_ratio": 0.0
+    },
+    {
+      "cpu": 4,
+      "used_millicores": 800,
+      "capacity_millicores": 1000,
+      "free_millicores": 200,
+      "utilization_ratio": 0.8
+    },
+    {
+      "cpu": 5,
+      "used_millicores": 0,
+      "capacity_millicores": 1000,
+      "free_millicores": 1000,
+      "utilization_ratio": 0.0
+    },
+    {
+      "cpu": 6,
+      "used_millicores": 0,
+      "capacity_millicores": 1000,
+      "free_millicores": 1000,
+      "utilization_ratio": 0.0
+    },
+    {
+      "cpu": 7,
+      "used_millicores": 0,
+      "capacity_millicores": 1000,
+      "free_millicores": 1000,
+      "utilization_ratio": 0.0
+    },
+    {
+      "cpu": 8,
+      "used_millicores": 0,
+      "capacity_millicores": 1000,
+      "free_millicores": 1000,
+      "utilization_ratio": 0.0
+    },
+    {
+      "cpu": 9,
+      "used_millicores": 0,
+      "capacity_millicores": 1000,
+      "free_millicores": 1000,
+      "utilization_ratio": 0.0
+    },
+    {
+      "cpu": 10,
+      "used_millicores": 0,
+      "capacity_millicores": 1000,
+      "free_millicores": 1000,
+      "utilization_ratio": 0.0
+    },
+    {
+      "cpu": 11,
+      "used_millicores": 0,
+      "capacity_millicores": 1000,
+      "free_millicores": 1000,
+      "utilization_ratio": 0.0
+    }
+  ],
+  "quota_levels": [
+    {
+      "path": "/",
+      "cpu_max_raw": "max 100000",
+      "finite": false,
+      "quota_millicores": null,
+      "declared_group_ids": [
+        "online-0",
+        "online-1",
+        "batch"
+      ],
+      "required_online_millicores": 2000,
+      "used_millicores": 3000,
+      "remaining_millicores": null,
+      "binding": false
+    },
+    {
+      "path": "/core",
+      "cpu_max_raw": "300000 100000",
+      "finite": true,
+      "quota_millicores": 3000,
+      "declared_group_ids": [
+        "online-0",
+        "online-1",
+        "batch"
+      ],
+      "required_online_millicores": 2000,
+      "used_millicores": 3000,
+      "remaining_millicores": 0,
+      "binding": true
+    },
+    {
+      "path": "/core/batch",
+      "cpu_max_raw": "max 100000",
+      "finite": false,
+      "quota_millicores": null,
+      "declared_group_ids": [
+        "batch"
+      ],
+      "required_online_millicores": 0,
+      "used_millicores": 1000,
+      "remaining_millicores": null,
+      "binding": false
+    },
+    {
+      "path": "/core/order",
+      "cpu_max_raw": "max 100000",
+      "finite": false,
+      "quota_millicores": null,
+      "declared_group_ids": [
+        "online-0"
+      ],
+      "required_online_millicores": 1200,
+      "used_millicores": 1200,
+      "remaining_millicores": null,
+      "binding": false
+    },
+    {
+      "path": "/core/pay",
+      "cpu_max_raw": "max 100000",
+      "finite": false,
+      "quota_millicores": null,
+      "declared_group_ids": [
+        "online-1"
+      ],
+      "required_online_millicores": 800,
+      "used_millicores": 800,
+      "remaining_millicores": null,
+      "binding": false
+    }
+  ]
+}

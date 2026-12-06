@@ -1,0 +1,29 @@
+[real-plan] healthz: root=/sys/fs/cgroup cgroup_v2=True controllers=cpuset cpu io memory hugetlb pids rdma misc dmem
+[real-plan] /docs -> HTTP 200
+
+[real-plan] status=granted granted=True batch_max_millicores=400
+  - [info/plan_computed] 试算完成：批任务 '/' 最大可用 400 毫核（约 0.400 核）。 紧密约束级：/。
+
+各组分摊：
+  online-0  /                    合计= 1000 保底=1000 -> cpu0=1000
+  online-1  /                    合计=  600 保底=600 -> cpu1=600
+  batch     /                    合计=  400 -> cpu1=400
+
+逻辑 CPU 负载：
+  cpu0   used= 1000/1000 free=    0
+  cpu1   used= 1000/1000 free=    0
+  cpu2   used=    0/1000 free= 1000
+  cpu3   used=    0/1000 free= 1000
+  cpu4   used=    0/1000 free= 1000
+  cpu5   used=    0/1000 free= 1000
+  cpu6   used=    0/1000 free= 1000
+  cpu7   used=    0/1000 free= 1000
+  cpu8   used=    0/1000 free= 1000
+  cpu9   used=    0/1000 free= 1000
+  cpu10  used=    0/1000 free= 1000
+  cpu11  used=    0/1000 free= 1000
+
+限额层级：
+  /                    raw='200000 100000'        折算=2000 毫核    used=2000 binding=True
+
+[real-plan] 完整响应已存档: examples/sample-plan-real.json

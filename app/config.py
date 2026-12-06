@@ -50,6 +50,7 @@ class Settings:
     max_interval: float = 300.0
     session_ttl_seconds: int = 1800
     max_sessions: int = 64
+    plan_cpu_cap_millicores: int = 1000
 
     def validate_interval(self, interval: float) -> float:
         if not isinstance(interval, (int, float)) or interval != interval:  # NaN 检查
@@ -69,4 +70,5 @@ def load_settings() -> Settings:
         max_interval=_float_env("SAMPLE_MAX_INTERVAL", 300.0),
         session_ttl_seconds=_int_env("SESSION_TTL_SECONDS", 1800),
         max_sessions=_int_env("MAX_SESSIONS", 64),
+        plan_cpu_cap_millicores=max(1, _int_env("PLAN_CPU_CAP_MILLICORES", 1000)),
     )

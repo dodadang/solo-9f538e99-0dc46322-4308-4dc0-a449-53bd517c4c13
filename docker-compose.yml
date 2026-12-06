@@ -81,6 +81,23 @@ services:
     networks:
       - cgdoctor-net
 
+  # CPU 容量试算的容器内端到端自测：脚本在容器内用临时目录构造假 cgroup v2
+  # 配置并自启真实 uvicorn（127.0.0.1:8012），经 HTTP 断言共享核/祖先限额/
+  # 向下取整/阻塞路径共 26 项。不需要宿主 cgroup 挂载或特权。
+  # 仅在 `--profile plan` 时启动。
+  plan-lab:
+    image: cgroup-doctor:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cgroup-doctor-plan-lab
+    profiles: ["plan"]
+    environment:
+      PYTHONUNBUFFERED: "1"
+    command: ["python", "scripts/plan_selftest.py", "--port", "8012"]
+    networks:
+      - cgdoctor-net
+
 networks:
   cgdoctor-net:
     driver: bridge

@@ -35,6 +35,12 @@ class FakeFS:
         path.write_text(raw + "\n", encoding="utf-8")
         return path
 
+    def write_cpuset(self, cg_path: str, raw: str) -> Path:
+        """写 ``cpuset.cpus.effective``（raw 可为空串，表示有效 CPU 列表为空）。"""
+        path = self.cg_dir(cg_path) / "cpuset.cpus.effective"
+        path.write_text(raw + "\n" if raw != "" else "", encoding="utf-8")
+        return path
+
     def write_cpu_stat(self, cg_path: str, **values: int) -> Path:
         path = self.cg_dir(cg_path) / "cpu.stat"
         lines = [f"{key} {value}" for key, value in values.items()]

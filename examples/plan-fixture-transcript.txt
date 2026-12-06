@@ -1,0 +1,56 @@
+[plan-fixture] 临时宿主 cgroup 根: /tmp/cgdoctor-plan-fixture-w7emv_4r/cgroup
+[plan-fixture] uvicorn 就绪: ok root=/tmp/cgdoctor-plan-fixture-w7emv_4r/cgroup cgroup_v2=True
+  [PASS] /openapi.json 含 /api/cpu-plan
+  [PASS] /docs Swagger 页面可访问 — http=200
+
+=== 场景 A：祖先 /core cpu.max=3000 与申报组共享 ===
+  [PASS] 场景 A POST /api/cpu-plan 返回 HTTP 200 — http=200
+  [PASS] status=granted — granted
+  [PASS] 批任务最大毫核=1000（3000-1200-800） — got=1000
+    分组分摊（毫核，按 CPU）：
+      online-0  /core/order      合计= 1200 保底=1200 -> cpu0=1000, cpu1=200
+      online-1  /core/pay        合计=  800 保底=800 -> cpu4=800
+      batch     /core/batch      合计= 1000 -> cpu1=800, cpu2=200
+    每 CPU 负载：cpu0:1000/1000 cpu1:1000/1000 cpu2:200/1000 cpu3:0/1000 cpu4:800/1000 cpu5:0/1000 cpu6:0/1000 cpu7:0/1000
+  [PASS] /core 折算配额=3000 且占满(binding) — {'path': '/core', 'cpu_max_raw': '300000 100000', 'finite': True, 'quota_millicores': 3000, 'declared_group_ids': ['online-0', 'online-1', 'batch'], 'required_online_millicores': 2000, 'used_millicores': 3000, 'remaining_millicores': 0, 'binding': True}
+  [PASS] order 保底 1200 满足且只用 CPU0-3
+  [PASS] pay 保底 800 满足且只用 CPU4-7
+  [PASS] batch 分摊合计=1000 且不越 cpuset 0-7
+  [PASS] 每个逻辑 CPU 合计 ≤1000
+  完整响应已落盘: examples/sample-plan-fixture.json
+
+=== 场景 B：在线共享 CPU0-1 保底打满，批任务用 CPU2-3 ===
+  [PASS] B HTTP 200 且 granted — http=200 status=granted
+  [PASS] B 批任务最大=2000 — got=2000
+    分组分摊（毫核，按 CPU）：
+      online-0  /shared/a        合计= 1800 保底=1800 -> cpu0=1000, cpu1=800
+      online-1  /shared/b        合计=  200 保底=200 -> cpu1=200
+      batch     /shared/batch    合计= 2000 -> cpu2=1000, cpu3=1000
+    每 CPU 负载：cpu0:1000/1000 cpu1:1000/1000 cpu2:1000/1000 cpu3:1000/1000 cpu4:0/1000 cpu5:0/1000 cpu6:0/1000 cpu7:0/1000
+  [PASS] B 批任务全部分摊在空闲 CPU2-3 — [{'cpu': 2, 'millicores': 1000}, {'cpu': 3, 'millicores': 1000}]
+  [PASS] B CPU0/1 均被在线保底占满 1000 — {0: 1000, 1: 1000, 2: 1000, 3: 1000, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0}
+
+=== 场景 C：cpu.max=100000/300000 向下取整=333，在线 300 -> 批 33 ===
+  [PASS] C granted 且批任务=33 — got=33 reasons=[{'code': 'plan_computed', 'message': "试算完成：批任务 '/edge/bx' 最大可用 33 毫核（约 0.033 核）。 紧密约束级：/edge。", 'path': '/edge/bx', 'kind': 'info', 'detail': {'batch_max_millicores': 33, 'binding_levels': ['/edge']}}]
+  [PASS] C /edge 折算值=333（向下取整） — {'path': '/edge', 'cpu_max_raw': '100000 300000', 'finite': True, 'quota_millicores': 333, 'declared_group_ids': ['online-0', 'batch'], 'required_online_millicores': 300, 'used_millicores': 333, 'remaining_millicores': 0, 'binding': True}
+
+=== 场景 D：申报路径不存在 -> blocked + 原因 ===
+  [PASS] D HTTP 200 + blocked — http=200
+  [PASS] D 原因含 group_path_missing — {'group_path_missing'}
+  [PASS] D 批额度=0 且 granted=false
+
+=== 场景 E：共享核碎片化 -> 保底排不下，blocked ===
+  [PASS] E blocked 且 code=guarantee_placement_infeasible — {'guarantee_placement_infeasible'}
+  [PASS] E 批额度=0
+    原因：各在线服务保底虽未超过单组 cpuset 容量与逐级 cpu.max，但在“每组仅限自身 cpuset、每个逻辑 CPU 合计 ≤ 1000 毫核、各级祖先限额共享”的联合约束下无法完成摆放（典型原因：多个保底组共享同一批 CPU 且保底合计在 CPU 间碎片化）。请调整保底值或 cpuset 后再试；本次暂不发放批任
+
+=== 场景 F：叶组缺 cpuset.cpus.effective -> 读数缺失 blocked ===
+  [PASS] F blocked 且 code=cpuset_reading_unavailable — {'cpuset_reading_unavailable'}
+
+=== GET /api/cgroup-groups/core/order/config ===
+  [PASS] 配置接口 200 — http=200
+  [PASS] 叶组 cpuset 解析为 0-3 — {'path': '/core/order', 'exists': True, 'cpuset_raw': '0-3', 'allowed_cpus': [0, 1, 2, 3], 'cpuset_error': None, 'dir_error': None, 'cpu_max_raw': 'max 100000', 'quota_millicores_floored': None, 'quota_finite': False, 'quota_error': None}
+  [PASS] 逐级链为 /core/order -> /core -> / — ['/core/order', '/core', '/']
+  [PASS] 链上 /core 折算配额=3000
+
+[plan-fixture] 结果：26 通过 / 0 失败；临时目录 /tmp/cgdoctor-plan-fixture-w7emv_4r
